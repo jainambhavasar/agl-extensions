@@ -1,0 +1,5 @@
+id = agl.providers
+name = Providers
+version = 0.1.0
+description = Sign in with ChatGPT and add custom OpenAI or Anthropic compatible providers with /login
+parts = client
