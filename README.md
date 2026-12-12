@@ -15,7 +15,7 @@ Every first-party AGL plugin in one bundle:
 
 Install `tmux` (`brew install tmux` or `apt install tmux`). Run `/term web` to create or reopen `agl-web`, or `/term` to pick a running terminal. Tab completes names. macOS uses Ghostty with Terminal.app as a fallback; elsewhere the plugin prints an attach command.
 
-The model can `start`, `read`, `send`, `list`, `open` and `kill` terminals. `start` never reruns a command in an existing terminal. `send` accepts `submit: false` for individual keys. Names are shared across chats on the same tmux server. `/reload` preserves terminals; closing or switching a chat cleans up terminals tagged with its daemon PID and session ID. Startup removes leftovers from dead daemons. Untagged sessions are never automatically removed.
+This is a port of Pi's `pi-term`. The model can `start`, `read`, `send`, `list`, `open` and `kill` terminals, which are named `agl-<name>`. `start` never reruns a command in an existing terminal. `send` accepts `submit: false` for individual keys. Terminals belong to the chat that started them: quitting the chat window or switching it to another session kills them, while `/reload` and `agent restart` keep them. A chat window that starts up removes terminals whose owning window has died. Terminals without an owner tag are never removed automatically.
 
 ## Install
 

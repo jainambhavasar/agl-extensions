@@ -1,5 +1,5 @@
 id = agl.term
 name = Background terminals
-version = 0.1.0
-description = Run interactive programs in named tmux terminals and open them with /term
+version = 0.2.0
+description = Long-running programs in named tmux sessions the agent can read and type into, with /term to open one in Ghostty
 parts = client, server
