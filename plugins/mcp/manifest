@@ -1,0 +1,5 @@
+id = agl.mcp
+name = MCP
+version = 0.1.0
+description = Model Context Protocol servers as tools, with a /mcp status view
+parts = client, server

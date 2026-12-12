@@ -1,0 +1,5 @@
+id = agl.codemode
+name = Bash Codemode
+version = 0.1.0
+description = Compose agent tools in Bash and return filtered output
+parts = server
