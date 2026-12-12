@@ -1,4 +1,4 @@
 .build/
 *.plugin
 *.bundle
-.bundle.*/
+.stage.*/

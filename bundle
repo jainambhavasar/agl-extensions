@@ -1,4 +1,4 @@
-id = agl.extensions
-name = AGL Extensions
-version = 0.1.0
-description = First-party optional plugins: MCP and Bash Codemode
+id = agl.plugins
+name = AGL Plugins
+version = 0.2.0
+description = All first-party AGL plugins: session manager, plugin manager, MCP and Bash Codemode
