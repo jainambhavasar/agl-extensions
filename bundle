@@ -1,4 +1,4 @@
 id = agl.plugins
 name = AGL Plugins
-version = 0.3.1
-description = All first-party AGL plugins: session manager, plugin manager, providers (ChatGPT and custom), MCP and Bash Codemode
+version = 0.4.0
+description = All first-party AGL plugins: session manager, plugin manager, providers (ChatGPT and custom), MCP, Bash Codemode and background terminals

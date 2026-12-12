@@ -9,6 +9,13 @@ Every first-party AGL plugin in one bundle:
 | Providers (`agl.providers`) | `/login`: Sign in with ChatGPT, and custom OpenAI Chat Completions, OpenAI Responses or Anthropic Messages compatible providers with custom headers | [plugins/providers](plugins/providers) |
 | MCP (`agl.mcp`) | MCP servers over stdio or HTTP, `/mcp`, OAuth sign-in | [plugins/mcp](plugins/mcp) |
 | Bash Codemode (`agl.codemode`) | Lets the model compose agent tools in Bash and filter results; full shell access | [plugins/codemode](plugins/codemode) |
+| Background terminals (`agl.term`) | `/term` picker and `term` tool for interactive programs | [plugins/term](plugins/term) |
+
+## Background terminals
+
+Install `tmux` (`brew install tmux` or `apt install tmux`). Run `/term web` to create or reopen `agl-web`, or `/term` to pick a running terminal. Tab completes names. macOS uses Ghostty with Terminal.app as a fallback; elsewhere the plugin prints an attach command.
+
+The model can `start`, `read`, `send`, `list`, `open` and `kill` terminals. `start` never reruns a command in an existing terminal. `send` accepts `submit: false` for individual keys. Names are shared across chats on the same tmux server. `/reload` preserves terminals; closing or switching a chat cleans up terminals tagged with its daemon PID and session ID. Startup removes leftovers from dead daemons. Untagged sessions are never automatically removed.
 
 ## Install
 
