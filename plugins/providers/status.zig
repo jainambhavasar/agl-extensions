@@ -1,0 +1,1 @@
+pub const Status = enum { working, done, failed };

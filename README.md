@@ -6,7 +6,7 @@ Every first-party AGL plugin in one bundle:
 |---|---|---|
 | Session manager (`agl.session-manager`) | `/new`, `/resume`, `/session`, `/model`, `/fork`, `/tree` | AGL repository (built in) |
 | Plugin manager (`agl.plugin-manager`) | The `/plugins` screen | AGL repository (built in) |
-| Providers (`agl.providers`) | `/login`: Sign in with ChatGPT, and custom OpenAI Chat Completions, OpenAI Responses or Anthropic Messages compatible providers with custom headers | [plugins/providers](plugins/providers) |
+| Providers (`agl.providers`) | `/login`: Sign in with ChatGPT or Claude (Pro/Max subscription), and custom OpenAI Chat Completions, OpenAI Responses or Anthropic Messages compatible providers with custom headers | [plugins/providers](plugins/providers) |
 | MCP (`agl.mcp`) | MCP servers over stdio or HTTP, `/mcp`, OAuth sign-in | [plugins/mcp](plugins/mcp) |
 | Bash Codemode (`agl.codemode`) | Lets the model compose agent tools in Bash and filter results; full shell access | [plugins/codemode](plugins/codemode) |
 | Background terminals (`agl.term`) | `/term` picker and `term` tool for interactive programs | [plugins/term](plugins/term) |

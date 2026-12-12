@@ -1,6 +1,8 @@
 const std = @import("std");
 const agent = @import("agent");
 const chatgpt = @import("chatgpt.zig");
+const claude = @import("claude.zig");
+const Status = @import("status.zig").Status;
 const json = agent.json;
 const F = agent.F;
 const K = agent.Key;
@@ -51,7 +53,7 @@ const PRESETS = [_]Preset{
     .{ .name = "anthropic", .label = "Anthropic", .note = "Claude with an API key", .raw = "{\"api\": \"anthropic\", \"baseUrl\": \"https://api.anthropic.com/v1\", \"apiKey\": \"${ANTHROPIC_API_KEY}\"}" },
     .{ .name = "openai", .label = "OpenAI API", .note = "OpenAI models with an API key", .raw = "{\"api\": \"openai-responses\", \"baseUrl\": \"https://api.openai.com/v1\", \"apiKey\": \"${OPENAI_API_KEY}\"}" },
 };
-const Row = union(enum) { chatgpt, preset: usize, provider: Entry, add };
+const Row = union(enum) { chatgpt, claude, preset: usize, provider: Entry, add };
 var default_model: Str = "";
 
 var home: Str = "";
@@ -106,6 +108,10 @@ fn isSigned(name: Str) bool {
     return false;
 }
 
+fn reserved(name: Str) bool {
+    return eq(name, "chatgpt") or eq(name, "claude");
+}
+
 fn configured(name: Str) bool {
     for (entries.items) |e| if (eq(e.name, name)) return true;
     return false;
@@ -113,14 +119,15 @@ fn configured(name: Str) bool {
 
 fn rowAt(index: usize) Row {
     if (index == 0) return .chatgpt;
-    var i = index - 1;
+    if (index == 1) return .claude;
+    var i = index - 2;
     for (PRESETS, 0..) |p, k| {
         if (configured(p.name)) continue;
         if (i == 0) return .{ .preset = k };
         i -= 1;
     }
     for (entries.items) |e| {
-        if (eq(e.name, "chatgpt")) continue;
+        if (reserved(e.name)) continue;
         if (i == 0) return .{ .provider = e };
         i -= 1;
     }
@@ -128,12 +135,12 @@ fn rowAt(index: usize) Row {
 }
 
 fn rowCount() usize {
-    var n: usize = 2;
+    var n: usize = 3;
     for (PRESETS) |p| {
         if (!configured(p.name)) n += 1;
     }
     for (entries.items) |e| {
-        if (!eq(e.name, "chatgpt")) n += 1;
+        if (!reserved(e.name)) n += 1;
     }
     return @min(n, max_rows);
 }
@@ -225,6 +232,11 @@ fn drawList() void {
             row = row.span("ChatGPT", if (sel) accent else agent.role(.fg), agent.Attr.bold)
                 .span("  ", 0, 0)
                 .span(if (on) "signed in" else "sign in with your ChatGPT Plus or Pro plan", if (on) success else muted, 0);
+        } else if (r == .claude) {
+            const on = isSigned("claude");
+            row = row.span("Claude", if (sel) accent else agent.role(.fg), agent.Attr.bold)
+                .span("  ", 0, 0)
+                .span(if (on) "signed in" else "sign in with your Claude Pro or Max plan", if (on) success else muted, 0);
         } else if (r == .preset) {
             const p = PRESETS[r.preset];
             row = row.span(p.label, if (sel) accent else agent.role(.fg), agent.Attr.bold)
@@ -252,6 +264,7 @@ fn drawList() void {
     const cur = rowAt(selected);
     const info = if (message.len > 0) message else switch (cur) {
         .chatgpt => "Uses OpenAI's Sign in with ChatGPT; requests are billed to your ChatGPT plan",
+        .claude => "Uses your Claude Pro or Max subscription; requests are billed to it",
         .preset => "enter opens a prefilled form; the key can stay as an ${ENV_VAR}",
         .add => "OpenAI Chat Completions, OpenAI Responses or Anthropic Messages compatible servers",
         .provider => if (default_model.len > 0) cat(&.{ "enter edits · ctrl+d removes · default model: ", default_model }) else "enter edits · ctrl+d removes · no default model yet, pick one with /model",
@@ -364,7 +377,7 @@ fn save() void {
     const name = trim(values[0].items);
     const base = std.mem.trimRight(u8, trim(values[2].items), "/");
     if (!validName(name)) return setMessage("Name must use letters, digits, - . or _", danger);
-    if (eq(name, "chatgpt")) return setMessage("chatgpt is reserved for Sign in with ChatGPT", danger);
+    if (reserved(name)) return setMessage(cat(&.{ name, " is reserved for its subscription sign-in" }), danger);
     if (!std.mem.startsWith(u8, base, "http://") and !std.mem.startsWith(u8, base, "https://")) return setMessage("Base URL must start with http:// or https://", danger);
     var out: std.ArrayList(u8) = .empty;
     out.appendSlice(gpa, "{\"api\": ") catch {};
@@ -436,18 +449,21 @@ fn firstModel() Str {
 }
 
 fn removeSelected() void {
-    if (action_req != 0 or chatgpt.busy()) return;
+    if (action_req != 0 or chatgpt.busy() or claude.busy()) return;
     const r = rowAt(selected);
     if (r == .add or r == .preset) return;
-    const target: Str = if (r == .chatgpt) "chatgpt" else r.provider.name;
-    if (r == .chatgpt and !isSigned("chatgpt")) return setMessage("Not signed in to ChatGPT", muted);
+    const sub = r == .chatgpt or r == .claude;
+    const target: Str = if (r == .chatgpt) "chatgpt" else if (r == .claude) "claude" else r.provider.name;
+    if (sub and !isSigned(target)) return setMessage(cat(&.{ "Not signed in to ", if (r == .claude) "Claude" else "ChatGPT" }), muted);
     if (!eq(confirm, target)) {
         confirm = target;
-        return setMessage(cat(&.{ "Press ctrl+d again to ", if (r == .chatgpt) "sign out of ChatGPT" else cat(&.{ "remove ", target }) }), warning);
+        return setMessage(cat(&.{ "Press ctrl+d again to ", if (sub) cat(&.{ "sign out of ", if (r == .claude) "Claude" else "ChatGPT" }) else cat(&.{ "remove ", target }) }), warning);
     }
     confirm = "";
     if (r == .chatgpt) {
         action_req = chatgpt.signOut();
+    } else if (r == .claude) {
+        action_req = claude.signOut();
     } else {
         if (isSigned(target)) _ = agent.request("auth.remove").str(F.title, target).send();
         action_req = agent.request("providers.remove").str(F.title, target).send();
@@ -458,6 +474,7 @@ fn activate() void {
     confirm = "";
     switch (rowAt(selected)) {
         .chatgpt => chatgpt.start(),
+        .claude => claude.start(),
         .preset => |k| openForm(.{ .name = PRESETS[k].name, .raw = PRESETS[k].raw }, true),
         .add => openForm(.{ .name = "", .raw = "" }, true),
         .provider => |e| openForm(e, false),
@@ -478,7 +495,7 @@ fn onKey(ev: agent.Event) bool {
             K.char => if (ch == 'd') removeSelected(),
             else => {},
         }
-        if (!(code == K.char and ch == 'd') and !chatgpt.busy()) message = "";
+        if (!(code == K.char and ch == 'd') and !chatgpt.busy() and !claude.busy()) message = "";
         draw();
         return true;
     }
@@ -582,6 +599,8 @@ pub fn onEvent(ev: agent.Event) void {
             home = gpa.dupe(u8, ev.str(F.home)) catch "";
             chatgpt.init(home);
             chatgpt.report = onLogin;
+            claude.init(home);
+            claude.report = onLogin;
             agent.command("/login", "sign in with ChatGPT or add a custom model provider");
             agent.command("/logout", "sign out or remove a model provider");
         },
@@ -592,6 +611,7 @@ pub fn onEvent(ev: agent.Event) void {
         },
         .result => {
             if (chatgpt.onResult(ev)) return;
+            if (claude.onResult(ev)) return;
             _ = onResult(ev);
         },
         .key => _ = onKey(ev),

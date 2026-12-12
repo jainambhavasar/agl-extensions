@@ -21,7 +21,7 @@ const PROVIDER =
 ;
 const DONE_HTML = "<!doctype html><meta charset=utf-8><title>agent</title><body style=\"font:16px system-ui;padding:3em\"><h2>Signed in to ChatGPT</h2>You can close this tab and return to your terminal.";
 
-pub const Status = enum { working, done, failed };
+pub const Status = @import("status.zig").Status;
 pub var report: *const fn (status: Status, msg: Str) void = undefined;
 
 const Step = enum { idle, device, random, waiting, token, auth, provider, default, model };
