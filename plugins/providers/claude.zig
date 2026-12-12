@@ -14,8 +14,8 @@ const REDIRECT = "http://localhost:" ++ PORT ++ "/callback";
 const SCOPE = "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload";
 pub const DEFAULT_MODEL = "claude:claude-sonnet-4-6";
 const PROVIDER =
-    \\{"api": "anthropic", "baseUrl": "https://api.anthropic.com/v1", "auth": "claude", "authHeader": "bearer",
-    \\ "headers": {"anthropic-beta": "claude-code-20250219, oauth-2025-04-20, interleaved-thinking-2025-05-14, fine-grained-tool-streaming-2025-05-14"},
+    \\{"api": "anthropic", "baseUrl": "https://api.anthropic.com/v1", "auth": "claude", "authHeader": "bearer", "claudeCode": true,
+    \\ "headers": {"anthropic-beta": "claude-code-20250219, oauth-2025-04-20, interleaved-thinking-2025-05-14, fine-grained-tool-streaming-2025-05-14", "user-agent": "claude-cli/2.1.322", "x-app": "cli", "anthropic-dangerous-direct-browser-access": "true"},
     \\ "models": [
     \\{"id": "claude-sonnet-4-6", "reasoning": true}, {"id": "claude-opus-5-5", "reasoning": true},
     \\{"id": "claude-opus-4-6", "reasoning": true}, {"id": "claude-haiku-4-5", "reasoning": true}]}

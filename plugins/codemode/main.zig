@@ -131,7 +131,7 @@ var runs = [_]Run{.{}} ** 8;
 pub fn onEvent(ev: a.Event) void {
     const id = ev.uint(F.id);
     switch (ev.kind) {
-        .init => a.tool("codemode", "Run a Bash script in the working directory. Use api to list tools, api NAME for JSON schema, tool NAME 'JSON' for text (nonzero on error). For MCP use tool mcp_search and tool mcp_call. Combine calls with pipes, command substitution, & and wait (up to 8 parallel). Only final stdout/stderr is returned, up to 40 KB. Full shell access, 120s deadline.",
+        .init => a.tool("codemode", "Run a Bash script in the working directory. Use api to list tools, api NAME for JSON schema, tool NAME 'JSON' for text (nonzero on error). For MCP use tool mcp-search and tool mcp-call. Combine calls with pipes, command substitution, & and wait (up to 8 parallel). Only final stdout/stderr is returned, up to 40 KB. Full shell access, 120s deadline.",
             \\{"type":"object","properties":{"code":{"type":"string","description":"Bash script"}},"required":["code"]}
         ),
         .hook => {

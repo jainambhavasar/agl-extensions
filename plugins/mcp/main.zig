@@ -254,8 +254,8 @@ fn loadConfig(text: Str, scope: Str) void {
 fn registerDeferred() void {
     if (deferred_registered) return;
     deferred_registered = true;
-    agent.tool("mcp_search", "Find tools of the MCP servers listed in the system prompt. Returns matching tool names with descriptions and input schemas. Call a found tool with mcp_call.", SEARCH_SCHEMA);
-    agent.tool("mcp_call", "Call an MCP tool found with mcp_search.", CALL_SCHEMA);
+    agent.tool("mcp-search", "Find tools of the MCP servers listed in the system prompt. Returns matching tool names with descriptions and input schemas. Call a found tool with mcp-call.", SEARCH_SCHEMA);
+    agent.tool("mcp-call", "Call an MCP tool found with mcp-search.", CALL_SCHEMA);
 }
 
 fn scopeLoaded(scope: Str) bool {
@@ -491,7 +491,7 @@ fn callTool(srv: *Server, full: Str, args: Str, hook: u64) void {
         }
         return;
     }
-    failCall(hook, cat(&.{ "unknown MCP tool ", full, "; use mcp_search to find tools" }));
+    failCall(hook, cat(&.{ "unknown MCP tool ", full, "; use mcp-search to find tools" }));
 }
 
 fn routeCall(full: Str, args: Str, hook: u64, cwd: Str) void {
@@ -500,7 +500,7 @@ fn routeCall(full: Str, args: Str, hook: u64, cwd: Str) void {
         const prefix = fullName(srv.name, "");
         if (std.mem.startsWith(u8, full, prefix)) return callTool(srv, full, args, hook);
     }
-    failCall(hook, cat(&.{ "unknown MCP tool ", full, "; use mcp_search to find tools" }));
+    failCall(hook, cat(&.{ "unknown MCP tool ", full, "; use mcp-search to find tools" }));
 }
 
 fn firstLine(s: Str) Str {
@@ -567,7 +567,7 @@ fn section(cwd: Str) Str {
             deferred = true;
         };
         if (!deferred and srv.state != .failed and srv.state != .auth) continue;
-        if (out.items.len == 0) out.appendSlice(gpa, "<mcp_servers>\nMCP servers whose tools are not declared to you. Find their tools with mcp_search, then call them with mcp_call.") catch {};
+        if (out.items.len == 0) out.appendSlice(gpa, "<mcp_servers>\nMCP servers whose tools are not declared to you. Find their tools with mcp-search, then call them with mcp-call.") catch {};
         out.appendSlice(gpa, cat(&.{ "\n- ", srv.name })) catch {};
         const summary = if (srv.description.len > 0) srv.description else firstLine(srv.instructions);
         if (summary.len > 0) out.appendSlice(gpa, cat(&.{ ": ", summary })) catch {};
@@ -777,10 +777,10 @@ fn onHook(ev: agent.Event) void {
     const name = ev.str(F.name);
     const args = ev.str(F.args);
     const cwd = dup(ev.str(F.cwd));
-    if (eq(name, "mcp_search")) return search(args, id, cwd);
-    if (eq(name, "mcp_call")) {
+    if (eq(name, "mcp-search")) return search(args, id, cwd);
+    if (eq(name, "mcp-call")) {
         const tool = json.str(gpa, json.get(args, "tool"));
-        if (tool.len == 0) return failCall(id, "expected tool, the full MCP tool name from mcp_search");
+        if (tool.len == 0) return failCall(id, "expected tool, the full MCP tool name from mcp-search");
         return routeCall(tool, json.get(args, "arguments") orelse "{}", id, cwd);
     }
     routeCall(name, args, id, cwd);
