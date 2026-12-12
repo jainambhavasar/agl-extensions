@@ -24,7 +24,7 @@ const DONE_HTML = "<!doctype html><meta charset=utf-8><title>agent</title><body 
 pub const Status = enum { working, done, failed };
 pub var report: *const fn (status: Status, msg: Str) void = undefined;
 
-const Step = enum { idle, device, random, waiting, token, auth, provider, model };
+const Step = enum { idle, device, random, waiting, token, auth, provider, default, model };
 var step: Step = .idle;
 var req: u64 = 0;
 var listen_req: u64 = 0;
@@ -227,13 +227,17 @@ pub fn onResult(ev: agent.Event) bool {
                 fail(cat(&.{ "could not save the provider: ", ev.str(F.text) }));
                 return true;
             }
+            step = .default;
+            req = agent.request("providers.default").str(F.model, DEFAULT_MODEL).send();
+        },
+        .default => {
             step = .model;
-            req = agent.request("model.set").str(F.model, DEFAULT_MODEL).uint(F.value, 0).send();
+            req = agent.request("model.set").str(F.model, DEFAULT_MODEL).uint(F.value, 1).send();
         },
         .model => {
             step = .idle;
             link = "";
-            report(.done, "Signed in to ChatGPT · this chat now uses " ++ DEFAULT_MODEL ++ " (change with /model)");
+            report(.done, "Signed in to ChatGPT · default model is now " ++ DEFAULT_MODEL ++ " (change with /model)");
         },
         else => {},
     }

@@ -45,6 +45,14 @@ const HINTS = [_]Str{
 const NFIELDS = LABELS.len;
 
 const Entry = struct { name: Str, raw: Str };
+const Preset = struct { name: Str, label: Str, note: Str, raw: Str };
+const PRESETS = [_]Preset{
+    .{ .name = "openrouter", .label = "OpenRouter", .note = "API key · hundreds of models", .raw = "{\"api\": \"openai-chat\", \"baseUrl\": \"https://openrouter.ai/api/v1\", \"apiKey\": \"${OPENROUTER_API_KEY}\"}" },
+    .{ .name = "anthropic", .label = "Anthropic", .note = "Claude with an API key", .raw = "{\"api\": \"anthropic\", \"baseUrl\": \"https://api.anthropic.com/v1\", \"apiKey\": \"${ANTHROPIC_API_KEY}\"}" },
+    .{ .name = "openai", .label = "OpenAI API", .note = "OpenAI models with an API key", .raw = "{\"api\": \"openai-responses\", \"baseUrl\": \"https://api.openai.com/v1\", \"apiKey\": \"${OPENAI_API_KEY}\"}" },
+};
+const Row = union(enum) { chatgpt, preset: usize, provider: Entry, add };
+var default_model: Str = "";
 
 var home: Str = "";
 var entries: std.ArrayList(Entry) = .empty;
@@ -98,26 +106,36 @@ fn isSigned(name: Str) bool {
     return false;
 }
 
-fn custom() usize {
-    var n: usize = 0;
-    for (entries.items) |e| {
-        if (!eq(e.name, "chatgpt")) n += 1;
-    }
-    return n;
+fn configured(name: Str) bool {
+    for (entries.items) |e| if (eq(e.name, name)) return true;
+    return false;
 }
 
-fn customAt(i: usize) Entry {
-    var n: usize = 0;
+fn rowAt(index: usize) Row {
+    if (index == 0) return .chatgpt;
+    var i = index - 1;
+    for (PRESETS, 0..) |p, k| {
+        if (configured(p.name)) continue;
+        if (i == 0) return .{ .preset = k };
+        i -= 1;
+    }
     for (entries.items) |e| {
         if (eq(e.name, "chatgpt")) continue;
-        if (n == i) return e;
-        n += 1;
+        if (i == 0) return .{ .provider = e };
+        i -= 1;
     }
-    return .{ .name = "", .raw = "" };
+    return .add;
 }
 
 fn rowCount() usize {
-    return @min(custom() + 2, max_rows);
+    var n: usize = 2;
+    for (PRESETS) |p| {
+        if (!configured(p.name)) n += 1;
+    }
+    for (entries.items) |e| {
+        if (!eq(e.name, "chatgpt")) n += 1;
+    }
+    return @min(n, max_rows);
 }
 
 fn load(ev: agent.Event) void {
@@ -130,6 +148,7 @@ fn load(ev: agent.Event) void {
     }
     cursor = 0;
     while (ev.nextField(F.args, &cursor)) |name| signed.append(gpa, gpa.dupe(u8, name) catch "") catch {};
+    default_model = gpa.dupe(u8, ev.str(F.text)) catch "";
     selected = @min(selected, rowCount() - 1);
 }
 
@@ -200,15 +219,22 @@ fn drawList() void {
         }
         const sel = i == selected;
         var row = agent.set(first_row + i).height(fixed(1)).span(if (sel) "→ " else "  ", accent, 0);
-        if (i == 0) {
+        const r = rowAt(i);
+        if (r == .chatgpt) {
             const on = isSigned("chatgpt");
             row = row.span("ChatGPT", if (sel) accent else agent.role(.fg), agent.Attr.bold)
                 .span("  ", 0, 0)
                 .span(if (on) "signed in" else "sign in with your ChatGPT Plus or Pro plan", if (on) success else muted, 0);
-        } else if (i == n - 1) {
+        } else if (r == .preset) {
+            const p = PRESETS[r.preset];
+            row = row.span(p.label, if (sel) accent else agent.role(.fg), agent.Attr.bold)
+                .span("  ", 0, 0)
+                .span(p.note, muted, 0);
+        } else if (r == .add) {
             row = row.span("+ Add custom provider", if (sel) accent else agent.role(.fg), 0);
         } else {
-            const e = customAt(i - 1);
+            const e = r.provider;
+            const is_default = std.mem.startsWith(u8, default_model, e.name) and default_model.len > e.name.len and default_model[e.name.len] == ':';
             var nb: [24]u8 = undefined;
             const count = modelsOf(e.raw);
             const base = json.str(gpa, json.get(e.raw, "baseUrl") orelse json.get(e.raw, "base_url"));
@@ -218,11 +244,18 @@ fn drawList() void {
                 .span(" · ", muted, 0)
                 .span(base, muted, 0)
                 .span(" · ", muted, 0)
-                .span(if (count > 0) cat(&.{ json.itoa(&nb, count), " models" }) else "models from /models", muted, 0);
+                .span(if (count > 0) cat(&.{ json.itoa(&nb, count), " models" }) else "models from /models", muted, 0)
+                .span(if (is_default) " · default" else "", success, 0);
         }
         row.done();
     }
-    const info = if (message.len > 0) message else if (selected == 0) "Uses OpenAI's Sign in with ChatGPT; requests are billed to your ChatGPT plan" else if (selected == n - 1) "OpenAI Chat Completions, OpenAI Responses or Anthropic Messages compatible servers" else "enter edits · ctrl+d removes";
+    const cur = rowAt(selected);
+    const info = if (message.len > 0) message else switch (cur) {
+        .chatgpt => "Uses OpenAI's Sign in with ChatGPT; requests are billed to your ChatGPT plan",
+        .preset => "enter opens a prefilled form; the key can stay as an ${ENV_VAR}",
+        .add => "OpenAI Chat Completions, OpenAI Responses or Anthropic Messages compatible servers",
+        .provider => if (default_model.len > 0) cat(&.{ "enter edits · ctrl+d removes · default model: ", default_model }) else "enter edits · ctrl+d removes · no default model yet, pick one with /model",
+    };
     agent.set(detail).height(agent.Dim.fit()).wrap(true).fg(if (message.len > 0) message_role else muted).text(info).done();
 }
 
@@ -231,10 +264,10 @@ fn setValue(i: usize, s: Str) void {
     values[i].appendSlice(gpa, s) catch {};
 }
 
-fn prefill(e: Entry) void {
+fn prefill(e: Entry, is_new: bool) void {
     for (0..NFIELDS) |i| values[i].clearRetainingCapacity();
     api_index = 0;
-    editing = e.name;
+    editing = if (is_new) "" else e.name;
     extra = "";
     if (e.name.len == 0) return;
     setValue(0, e.name);
@@ -275,13 +308,13 @@ fn prefill(e: Entry) void {
     extra = rest.items;
 }
 
-fn openForm(e: Entry) void {
-    prefill(e);
+fn openForm(e: Entry, is_new: bool) void {
+    prefill(e, is_new);
     if (mode != .closed) agent.remove(root);
     mode = .form;
     focus_index = 0;
     message = "";
-    frame(if (e.name.len > 0) "Edit provider" else "Add custom provider", "↑↓ move · ←→ change API · enter next · ctrl+s save · esc cancel");
+    frame(if (!is_new) "Edit provider" else if (e.name.len > 0) "Add provider" else "Add custom provider", "↑↓ move · ←→ change API · enter next · ctrl+s save · esc cancel");
     for (0..NFIELDS) |i| {
         agent.create(row_base + i, .row).width(fill).height(fixed(1)).done();
         agent.insert(root, row_base + i);
@@ -391,19 +424,29 @@ fn save() void {
 }
 
 var pending_name: Str = "";
+var default_step: ?Str = null;
+
+fn firstModel() Str {
+    var it = std.mem.splitScalar(u8, values[5].items, ',');
+    while (it.next()) |m| {
+        const id = trim(m);
+        if (id.len > 0) return gpa.dupe(u8, id) catch "";
+    }
+    return "";
+}
 
 fn removeSelected() void {
     if (action_req != 0 or chatgpt.busy()) return;
-    const n = rowCount();
-    if (selected == n - 1) return;
-    const target: Str = if (selected == 0) "chatgpt" else customAt(selected - 1).name;
-    if (selected == 0 and !isSigned("chatgpt")) return setMessage("Not signed in to ChatGPT", muted);
+    const r = rowAt(selected);
+    if (r == .add or r == .preset) return;
+    const target: Str = if (r == .chatgpt) "chatgpt" else r.provider.name;
+    if (r == .chatgpt and !isSigned("chatgpt")) return setMessage("Not signed in to ChatGPT", muted);
     if (!eq(confirm, target)) {
         confirm = target;
-        return setMessage(cat(&.{ "Press ctrl+d again to ", if (selected == 0) "sign out of ChatGPT" else cat(&.{ "remove ", target }) }), warning);
+        return setMessage(cat(&.{ "Press ctrl+d again to ", if (r == .chatgpt) "sign out of ChatGPT" else cat(&.{ "remove ", target }) }), warning);
     }
     confirm = "";
-    if (selected == 0) {
+    if (r == .chatgpt) {
         action_req = chatgpt.signOut();
     } else {
         if (isSigned(target)) _ = agent.request("auth.remove").str(F.title, target).send();
@@ -412,14 +455,12 @@ fn removeSelected() void {
 }
 
 fn activate() void {
-    const n = rowCount();
     confirm = "";
-    if (selected == 0) {
-        chatgpt.start();
-    } else if (selected == n - 1) {
-        openForm(.{ .name = "", .raw = "" });
-    } else {
-        openForm(customAt(selected - 1));
+    switch (rowAt(selected)) {
+        .chatgpt => chatgpt.start(),
+        .preset => |k| openForm(.{ .name = PRESETS[k].name, .raw = PRESETS[k].raw }, true),
+        .add => openForm(.{ .name = "", .raw = "" }, true),
+        .provider => |e| openForm(e, false),
     }
 }
 
@@ -500,13 +541,34 @@ fn onResult(ev: agent.Event) bool {
         action_req = agent.request("providers.set").str(F.title, pending_name).str(F.data, body).send();
         return true;
     }
+    if (default_step) |model| {
+        default_step = null;
+        _ = agent.request("model.set").str(F.model, model).uint(F.value, 1).send();
+        refresh();
+        return true;
+    }
     if (mode == .form) {
-        const msg = cat(&.{ "Saved ", pending_name, " · pick a model with /model (", pending_name, ":…)" });
+        const first_model = firstModel();
+        const msg = if (default_model.len == 0 and first_model.len > 0)
+            cat(&.{ "Saved ", pending_name, " · default model is now ", pending_name, ":", first_model })
+        else
+            cat(&.{ "Saved ", pending_name, " · its models are in /model as ", pending_name, ":…" });
         agent.statusLine(msg);
         selected = 0;
         message = msg;
         message_role = success;
         openList();
+        if (default_model.len == 0 and first_model.len > 0) {
+            const model = cat(&.{ pending_name, ":", first_model });
+            default_step = model;
+            action_req = agent.request("providers.default").str(F.model, model).send();
+            return true;
+        }
+        if (default_model.len == 0) {
+            agent.remove(root);
+            mode = .closed;
+            agent.composerSet("/model", true);
+        }
     } else {
         setMessage("Removed", success);
     }
