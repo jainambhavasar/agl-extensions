@@ -1,0 +1,4 @@
+id = agl.extensions
+name = AGL Extensions
+version = 0.1.0
+description = First-party optional plugins: MCP and Bash Codemode
